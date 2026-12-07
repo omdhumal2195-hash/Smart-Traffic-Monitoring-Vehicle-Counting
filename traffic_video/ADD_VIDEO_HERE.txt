@@ -1,0 +1,1 @@
+Copy a traffic video here, or pass a video path directly to --source.

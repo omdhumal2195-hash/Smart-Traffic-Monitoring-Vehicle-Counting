@@ -1,0 +1,16 @@
+
+__pycache__/
+*.py[cod]
+
+.venv/
+venv/
+
+outputs/*
+!outputs/README.txt
+
+traffic_video/*.mp4
+
+*.pt
+
+runs/
+.DS_Store
