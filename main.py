@@ -78,7 +78,7 @@ def main():
 
     counts = defaultdict(int)
     counted_ids = set()
-    previous_y = {}
+    previous_boxes = {}
 
     frame_number = 0
 
@@ -104,21 +104,21 @@ def main():
                 verbose=False
             )[0]
 
-            # Counting line
+            # Draw counting line
             cv2.line(
                 frame,
                 (0, counting_line),
                 (width, counting_line),
                 (0, 255, 255),
-                2
+                3
             )
 
             cv2.putText(
                 frame,
-                "COUNTING LINE",
-                (10, max(25, counting_line - 10)),
+                "VEHICLE COUNTING LINE",
+                (10, max(25, counting_line - 12)),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
+                0.65,
                 (0, 255, 255),
                 2
             )
@@ -139,11 +139,11 @@ def main():
                         continue
 
                     x1, y1, x2, y2 = map(int, box)
-                    center_y = (y1 + y2) // 2
 
                     vehicle_name = VEHICLES[class_id]
                     color = COLORS[vehicle_name]
 
+                    # Draw bounding box
                     cv2.rectangle(
                         frame,
                         (x1, y1),
@@ -157,48 +157,61 @@ def main():
                     cv2.putText(
                         frame,
                         label,
-                        (x1, max(20, y1 - 7)),
+                        (x1, max(20, y1 - 8)),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.5,
                         color,
                         2
                     )
 
-                    # Count vehicle only once when it crosses the line
-                    if (
-                        track_id in previous_y
-                        and track_id not in counted_ids
-                    ):
+                    # Improved bounding-box crossing logic
+                    if track_id not in counted_ids:
 
-                        old_y = previous_y[track_id]
+                        if track_id in previous_boxes:
 
-                        crossed = (
-                            old_y < counting_line <= center_y
-                            or old_y > counting_line >= center_y
-                        )
+                            old_y1, old_y2 = previous_boxes[track_id]
+
+                            crossed_down = (
+                                old_y2 < counting_line
+                                and y2 >= counting_line
+                            )
+
+                            crossed_up = (
+                                old_y1 > counting_line
+                                and y1 <= counting_line
+                            )
+
+                            crossed = crossed_down or crossed_up
+
+                        else:
+                            # Vehicle first detected while overlapping the line
+                            crossed = y1 <= counting_line <= y2
 
                         if crossed:
                             counts[vehicle_name] += 1
                             counted_ids.add(track_id)
 
-                    previous_y[track_id] = center_y
+                    previous_boxes[track_id] = (y1, y2)
 
-            # Dashboard overlay
+            # Dashboard
             overlay = frame.copy()
+
+            panel_width = min(340, width - 10)
+            panel_height = min(225, height - 10)
 
             cv2.rectangle(
                 overlay,
-                (8, 8),
-                (270, 175),
+                (5, 5),
+                (5 + panel_width, 5 + panel_height),
                 (15, 15, 15),
                 -1
             )
 
             cv2.addWeighted(
                 overlay,
-                0.70,
+                0.82,
                 frame,
-                0.30,
+                0.18,
                 0,
                 frame
             )
@@ -206,35 +219,36 @@ def main():
             cv2.putText(
                 frame,
                 "SMART TRAFFIC MONITOR",
-                (17, 32),
+                (17, 35),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
+                0.65,
                 (255, 255, 255),
                 2
             )
 
-            y = 62
+            y = 72
 
             for name in ("Car", "Motorcycle", "Bus", "Truck"):
 
                 cv2.putText(
                     frame,
                     f"{name}: {counts[name]}",
-                    (17, y),
+                    (18, y),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55,
+                    0.65,
                     COLORS[name],
                     2
                 )
 
-                y += 24
+                y += 30
 
+            # Highlight total count
             cv2.putText(
                 frame,
-                f"Total Vehicles: {sum(counts.values())}",
-                (17, y + 5),
+                f"TOTAL VEHICLES: {sum(counts.values())}",
+                (18, y + 5),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.55,
+                0.65,
                 (255, 255, 255),
                 2
             )
@@ -242,7 +256,7 @@ def main():
             cv2.putText(
                 frame,
                 f"Frame: {frame_number}",
-                (width - 180, 30),
+                (max(10, width - 180), 30),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.6,
                 (255, 255, 255),
